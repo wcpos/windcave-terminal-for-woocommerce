@@ -9,38 +9,15 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     strategy:
       matrix:
         php: ['7.4', '8.3']
-    defaults:
-      run:
-        working-directory: windcave-terminal-for-woocommerce
     steps:
       - name: Checkout extension
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          path: windcave-terminal-for-woocommerce
-          persist-credentials: false
-
-      - name: Read-only Pro token
-        id: pro-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
-        with:
-          app-id: ${{ secrets.WCPOS_BOT_APP_ID }}
-          private-key: ${{ secrets.WCPOS_BOT_PRIVATE_KEY }}
-          owner: wcpos
-          repositories: woocommerce-pos-pro
-          permission-contents: read
-
-      - name: Checkout Pro main as sibling
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          repository: wcpos/woocommerce-pos-pro
-          ref: main
-          path: woocommerce-pos-pro
-          token: ${{ steps.pro-token.outputs.token }}
           persist-credentials: false
 
       - name: Setup PHP
@@ -48,23 +25,6 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-          tools: composer
-
-      - name: Install dependencies
-        run: |
-          composer install --prefer-dist --no-progress
-          composer install --working-dir=../woocommerce-pos-pro --prefer-dist --no-progress
-
-      - name: Setup Node
-        uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
-        with:
-          node-version: '22'
-
-      - name: Start WordPress test environment
-        run: |
-          npm i -g @wordpress/env
-          printf '{"phpVersion":"%s"}\n' '${{ matrix.php }}' > .wp-env.override.json
-          wp-env start
 
       - name: Lint PHP
         run: |
@@ -74,5 +34,10 @@ jobs:
       - name: No case-colliding paths
         run: test -z "$(git ls-files | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
 
-      - name: Conformance and unit tests
-        run: wp-env run --env-cwd='wp-content/plugins/windcave-terminal-for-woocommerce' tests-cli -- vendor/bin/phpunit -c phpunit.xml.dist --filter "Tests\\\\"
+  conformance:
+    uses: wcpos/.github/.github/workflows/extension-conformance.yml@a39762be4bac6af1aa2ccbb5ccf5c7aeb50339b0 # ci/extension-conformance-reusable (canary)
+    with:
+      phpunit-config: phpunit.xml.dist
+      phpunit-filter: 'Tests\\'
+    secrets:
+      WCPOS_BOT_PRIVATE_KEY: ${{ secrets.WCPOS_BOT_PRIVATE_KEY }}
