@@ -3,7 +3,7 @@ name: Test
 on:
   pull_request:
   push:
-    branches: [next]
+    branches: [main]
 
 permissions:
   contents: read
@@ -35,7 +35,9 @@ jobs:
         run: test -z "$(git ls-files | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
 
   conformance:
-    uses: wcpos/.github/.github/workflows/extension-conformance.yml@de2ce938b5ee4328fc97bfd3d844a8d4ee467f5a # ci/extension-conformance-reusable (canary)
+    # A Dependabot run gets no Actions secrets, so the Pro checkout cannot run on a bump PR.
+    if: github.actor != 'dependabot[bot]'
+    uses: wcpos/.github/.github/workflows/extension-conformance.yml@640d5496628fbc88f8f5711ba0ed7fb2793f7179 # v1.0.0
     with:
       phpunit-config: phpunit.xml.dist
       phpunit-filter: 'Tests\\'
